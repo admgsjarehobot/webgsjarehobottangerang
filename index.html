@@ -9,6 +9,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Great+Vibes&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Sembunyikan scrollbar horizontal agar tampilan foto bersih namun tetap bisa digeser */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
   <script>
     tailwind.config = {
       theme: {
@@ -37,11 +47,16 @@
             shrinkBar: {
               '0%': { width: '100%' },
               '100%': { width: '0%' }
+            },
+            swipeNudge: {
+              '0%, 100%': { transform: 'translateX(-4px)' },
+              '50%': { transform: 'translateX(4px)' }
             }
           },
           animation: {
             'fade-in-up': 'fadeInUp 0.8s ease-out forwards',
-            'shrink-bar': 'shrinkBar 10s linear forwards'
+            'shrink-bar': 'shrinkBar 10s linear forwards',
+            'swipe-nudge': 'swipeNudge 1.5s ease-in-out infinite'
           }
         }
       }
@@ -50,23 +65,30 @@
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans antialiased overflow-hidden">
 
-  <!-- ================= WELCOME SPLASH SCREEN (10 DETIK - PHOTO CENTRIC) ================= -->
+  <!-- ================= WELCOME SPLASH SCREEN (10 DETIK - PHOTO CENTRIC & SWIPEABLE) ================= -->
   <div id="welcomeOverlay" class="fixed inset-0 z-[100] bg-brand-navy text-white flex flex-col justify-between transition-opacity duration-700 font-welcome select-none">
     
-    <!-- Foto Latar Penuh (Menggunakan file pengerja.jpg dengan fallback otomatis ke .png / .jpeg) -->
-    <img
-      src="pengerja.jpg"
-      alt="Jemaat & Pengerja GSJA Rehobot Tangerang"
-      class="absolute inset-0 w-full h-full object-cover object-center z-0"
-      onerror="if(!this.dataset.retry){this.dataset.retry='png';this.src='pengerja.png';}else if(this.dataset.retry==='png'){this.dataset.retry='jpeg';this.src='pengerja.jpeg';}else{this.onerror=null;this.src='https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=1920&q=80';}"
-    />
+    <!-- Wadah Foto Latar yang Bisa Digeser Horizontal pada Layar Kecil (HP / Tablet) -->
+    <div
+      id="splashPhotoScroller"
+      class="absolute inset-0 z-0 overflow-x-auto overflow-y-hidden no-scrollbar touch-pan-x cursor-grab active:cursor-grabbing"
+    >
+      <img
+        id="splashPhotoImg"
+        src="pengerja.jpg"
+        alt="Jemaat & Pengerja GSJA Rehobot Tangerang"
+        draggable="false"
+        class="h-full w-auto max-w-none md:w-full md:object-cover object-center select-none"
+        onerror="if(!this.dataset.retry){this.dataset.retry='png';this.src='pengerja.png';}else if(this.dataset.retry==='png'){this.dataset.retry='jpeg';this.src='pengerja.jpeg';}else{this.onerror=null;this.src='https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=1920&q=80';}"
+      />
+    </div>
 
     <!-- Gradasi Gelap Tipis Hanya di Bagian Atas & Bawah Agar Area Tengah (Wajah Jemaat) Tetap Terang & Jelas -->
     <div class="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-brand-navy/85 via-brand-navy/45 to-transparent z-[1] pointer-events-none"></div>
     <div class="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-brand-navy/85 via-brand-navy/35 to-transparent z-[1] pointer-events-none"></div>
 
     <!-- Bar Bagian Atas (Logo, Nama Gereja & Hitung Mundur) -->
-    <div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-5 sm:pt-7 flex items-center justify-between gap-4">
+    <div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-5 sm:pt-7 flex items-center justify-between gap-4 pointer-events-none">
       <!-- Spacer kiri agar logo & judul berada seimbang di tengah-kiri pada layar desktop -->
       <div class="hidden md:block w-48"></div>
 
@@ -99,9 +121,17 @@
       </div>
     </div>
 
+    <!-- Petunjuk Geser Foto (Hanya Muncul di HP/Tablet saat layar lebih kecil dari foto) -->
+    <div id="swipeHintBadge" class="md:hidden relative z-10 mx-auto my-auto pointer-events-none transition-opacity duration-500">
+      <div class="inline-flex items-center gap-2 bg-brand-navy/70 backdrop-blur-md border border-white/20 text-white/95 text-xs font-medium px-4 py-2 rounded-full shadow-lg">
+        <i class="fa-solid fa-arrows-left-right text-brand-goldLight animate-swipe-nudge"></i>
+        <span>Geser foto ke kanan / kiri</span>
+      </div>
+    </div>
+
     <!-- Kartu Glassmorphism Melayang di Bagian Paling Bawah (Area Lantai, Tidak Menutupi Wajah) -->
-    <div class="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-8 animate-fade-in-up">
-      <div class="bg-brand-navy/85 backdrop-blur-md border border-white/15 rounded-2xl px-5 py-4 sm:px-8 sm:py-5 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6">
+    <div class="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-8 animate-fade-in-up pointer-events-none">
+      <div class="bg-brand-navy/85 backdrop-blur-md border border-white/15 rounded-2xl px-5 py-4 sm:px-8 sm:py-5 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6 pointer-events-auto">
         
         <!-- Teks Sambutan Singkat -->
         <div class="text-center sm:text-left">
@@ -296,13 +326,18 @@
           <span class="text-brand-teal text-sm font-bold uppercase tracking-widest">Agenda & Informasi</span>
           <h2 class="font-serif text-3xl sm:text-4xl font-bold text-brand-dark mt-2">Warta & Pengumuman Jemaat</h2>
         </div>
-        <p class="text-slate-500 text-sm mt-2 md:mt-0">Daftarkan diri Anda untuk kegiatan persekutuan mendatang.</p>
+        <p class="text-slate-500 text-sm mt-2 md:mt-0">Informasi kegiatan persekutuan jemaat GSJA Rehobot Tangerang.</p>
       </div>
       <div class="bg-gradient-to-r from-brand-navy to-brand-teal rounded-3xl text-white shadow-xl overflow-hidden">
         <div class="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div class="p-8 sm:p-12 lg:col-span-7 space-y-6 flex flex-col justify-center">
-            <div class="inline-flex items-center gap-2 bg-brand-gold/20 text-brand-goldLight border border-brand-gold/30 px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider w-fit">
-              <i class="fa-solid fa-star"></i> Acara Mendatang
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="inline-flex items-center gap-2 bg-brand-gold/20 text-brand-goldLight border border-brand-gold/30 px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider w-fit">
+                <i class="fa-solid fa-star"></i> Acara Mendatang
+              </div>
+              <div class="inline-flex items-center gap-1.5 bg-rose-500/25 text-rose-200 border border-rose-400/40 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider w-fit">
+                <i class="fa-solid fa-circle-xmark"></i> Pendaftaran Closed
+              </div>
             </div>
             <h3 class="font-serif text-2xl sm:text-3xl font-bold leading-tight">
               Perayaan Natal 2026 GSJA Rehobot Tangerang
@@ -325,19 +360,14 @@
                   <span class="text-slate-300 text-xs">Cisarua, Bogor</span>
                 </div>
               </div>
-              <div class="flex items-start gap-3 sm:col-span-2">
-                <i class="fa-solid fa-tag text-brand-gold text-lg mt-0.5"></i>
-                <div>
-                  <span class="block font-bold">Biaya: Rp 500.000 / Orang</span>
-                  <span class="text-slate-300 text-xs">Sudah Termasuk Penginapan, Makan & Kendaraan PP Tangerang-Cisarua</span>
-                </div>
-              </div>
             </div>
-            <div class="pt-4">
-              <a href="https://wa.me/628561843758?text=Shalom%20Panitia%20Natal%20GSJA%20Rehobot,%20saya%20ingin%20mendaftar%20untuk%20Perayaan%20Natal%20di%20Wisma%20Abdi%202" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-brand-gold hover:bg-brand-goldLight text-brand-navy font-bold px-7 py-3 rounded-full text-sm shadow-md transition-all">
-                <i class="fa-brands fa-whatsapp text-lg"></i>
-                <span>Daftar Sekarang (Admin: 0856-1843-758)</span>
-              </a>
+            <div class="pt-2">
+              <div class="bg-white/10 border border-white/15 rounded-2xl px-4 py-3.5 text-xs sm:text-sm text-slate-200 flex items-start gap-3">
+                <i class="fa-solid fa-circle-info text-brand-goldLight text-base mt-0.5 shrink-0"></i>
+                <span>
+                  <strong class="text-white">Pendaftaran Telah Ditutup (Closed).</strong> Terima kasih atas antusiasme seluruh jemaat. Mohon doanya untuk kelancaran seluruh rangkaian acara.
+                </span>
+              </div>
             </div>
           </div>
           <div class="lg:col-span-5 bg-black/20 p-6 sm:p-8 flex flex-col justify-center items-center text-center border-t lg:border-t-0 lg:border-l border-white/10">
@@ -352,8 +382,8 @@
                 <i class="fa-solid fa-tree"></i>
               </div>
             </div>
-            <h4 class="font-bold text-lg mb-1">Kuota Terbatas</h4>
-            <p class="text-slate-300 text-xs max-w-xs">Pastikan kehadiran Anda dan keluarga sebelum batas waktu pendaftaran ditutup.</p>
+            <h4 class="font-bold text-lg mb-1">Pendaftaran Ditutup</h4>
+            <p class="text-slate-300 text-xs max-w-xs">Kuota peserta telah terpenuhi dan pendaftaran resmi ditutup.</p>
           </div>
         </div>
       </div>
@@ -623,7 +653,7 @@
           <h4 class="text-white font-bold text-xs uppercase tracking-wider mb-3">Tautan Cepat</h4>
           <ul class="space-y-2 text-xs">
             <li><a href="#jadwal" class="hover:text-brand-gold transition-colors">Jadwal Ibadah Minggu</a></li>
-            <li><a href="#pengumuman" class="hover:text-brand-gold transition-colors">Pendaftaran Natal 2026</a></li>
+            <li><a href="#pengumuman" class="hover:text-brand-gold transition-colors">Perayaan Natal 2026</a></li>
             <li><a href="#menabur" class="hover:text-brand-gold transition-colors">Menabur & Persembahan</a></li>
             <li><a href="#doa" class="hover:text-brand-gold transition-colors">Permohonan Doa</a></li>
             <li><a href="#lokasi" class="hover:text-brand-gold transition-colors">Petunjuk Lokasi Gereja</a></li>
@@ -696,12 +726,66 @@
   </aside>
 
   <script>
-    // Kontrol Welcome Splash Screen (10 Detik)
+    // Kontrol Welcome Splash Screen (10 Detik + Foto Bisa Digeser di Layar Kecil)
     (function initWelcomeSplash() {
       const overlay = document.getElementById('welcomeOverlay');
       const countdownEl = document.getElementById('splashCountdown');
       const enterBtn = document.getElementById('enterSiteBtn');
+      const scroller = document.getElementById('splashPhotoScroller');
+      const photoImg = document.getElementById('splashPhotoImg');
+      const swipeHint = document.getElementById('swipeHintBadge');
       if (!overlay) return;
+
+      // Pusatkan posisi scroll foto secara horizontal saat dibuka di HP/Tablet
+      function centerPhotoScroll() {
+        if (!scroller) return;
+        const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+        if (maxScroll > 0) {
+          scroller.scrollLeft = maxScroll / 2;
+          if (swipeHint) swipeHint.style.display = '';
+        } else {
+          // Sembunyikan petunjuk geser jika foto sudah muat penuh di layar
+          if (swipeHint) swipeHint.style.display = 'none';
+        }
+      }
+
+      if (photoImg) {
+        if (photoImg.complete) {
+          centerPhotoScroll();
+        }
+        photoImg.addEventListener('load', centerPhotoScroll);
+      }
+      window.addEventListener('resize', centerPhotoScroll);
+
+      // Sembunyikan petunjuk geser saat pengguna mulai menggeser foto
+      if (scroller && swipeHint) {
+        scroller.addEventListener('scroll', () => {
+          swipeHint.classList.add('opacity-0');
+        }, { once: true, passive: true });
+      }
+
+      // Mendukung geser dengan mouse drag jika diuji pada jendela browser desktop yang diperkecil
+      if (scroller) {
+        let isDragging = false;
+        let startX = 0;
+        let scrollStart = 0;
+
+        scroller.addEventListener('mousedown', (e) => {
+          isDragging = true;
+          startX = e.pageX - scroller.offsetLeft;
+          scrollStart = scroller.scrollLeft;
+        });
+        window.addEventListener('mouseup', () => {
+          isDragging = false;
+        });
+        scroller.addEventListener('mousemove', (e) => {
+          if (!isDragging) return;
+          e.preventDefault();
+          const x = e.pageX - scroller.offsetLeft;
+          const walk = (x - startX) * 1.5;
+          scroller.scrollLeft = scrollStart - walk;
+        });
+      }
 
       let secondsLeft = 10;
       let closed = false;
@@ -710,6 +794,7 @@
         if (closed) return;
         closed = true;
         clearInterval(timer);
+        window.removeEventListener('resize', centerPhotoScroll);
         overlay.classList.add('opacity-0', 'pointer-events-none');
         document.body.classList.remove('overflow-hidden');
         setTimeout(() => {
